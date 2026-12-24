@@ -353,6 +353,55 @@
     }
     return (edge(0,1)+edge(rows.length-1,-1))*.5;
   }
+  // Keep off-screen particles too, so a switch can start from the exact
+  // composition on screen, including pointer displacement and unfinished flights.
+  const pose=new Float32Array(count*3),origin=new Float32Array(count*3);
+  const path=new Float32Array(count*4);
+  const sourceOrder=new Uint32Array(count),targetOrder=new Uint32Array(count);
+  const rowsByY=new Uint32Array(count),counts=new Uint32Array(1024);
+  let inFlight=false, direction=1;
+  const flightTime=1.65;
+  function prefix(){
+    let sum=0;
+    for(let i=0;i<counts.length;i++){
+      const size=counts[i];counts[i]=sum;sum+=size;
+    }
+  }
+  // Match neighbourhoods by height, then left-to-right within each band.
+  // Counting passes avoid sorting 82,000 objects on every button press.
+  function rank(order,source){
+    const box=(v)=>Math.max(0,Math.min(1023,Math.floor(512+v*720)));
+    const y=n=>source?pose[3*n+1]:baseY[n];
+    const x=n=>source?pose[3*n]:1.34*(grains[10*n]-.5);
+    counts.fill(0);
+    for(let n=0;n<count;n++)counts[box(y(n))]++;
+    prefix();
+    for(let n=0;n<count;n++)rowsByY[counts[box(y(n))]++]=n;
+    for(let start=0;start<count;start+=2050){
+      const end=Math.min(count,start+2050);
+      counts.fill(0);
+      for(let i=start;i<end;i++)counts[box(x(rowsByY[i]))]++;
+      prefix();
+      for(let i=start;i<end;i++){
+        const n=rowsByY[i];
+        order[start+counts[box(x(n))]++]=n;
+      }
+    }
+  }
+  function launch(){
+    verticalCenter();
+    rank(sourceOrder,true);rank(targetOrder,false);
+    for(let i=0;i<count;i++){
+      const old=sourceOrder[i]*3,n=targetOrder[i],p=n*3,k=n*4;
+      const x=pose[old],y=pose[old+1];
+      origin[p]=x;origin[p+1]=y;origin[p+2]=pose[old+2];
+      // A travelling wave releases nearby grains at slightly different times.
+      path[k]=.13+.105*sin(4*y-2*x)*direction+.085*rand();
+      path[k+1]=1/(1.04+.24*rand());
+      path[k+2]=direction*(.21+.11*cos(6*x+3*y)+.09*rand());
+      path[k+3]=.19+.62*rand();
+    }
+  }
   function dust(){
     const W=canvas.width,H=canvas.height;
 
@@ -379,11 +428,26 @@
     const g=grains,data=buffer?.data;
     const a=cos(t*.45),b=sin(t*.45),d=cos(t*.23),e=sin(t*.23);
     const center=verticalCenter();
-    const power=intensity*brightness;
+    if(t>=flightTime)inFlight=false;
     for(let i=0,k=0;i<g.length;i+=10,k+=8){
       const u=g[i],v=g[i+1],mass=g[i+3],phase=g[i+4]+t*g[i+5];
-      const ax=w*.5+width*(u-.5)+drift*((waves[k]*a+waves[k+1]*b)+.55*(waves[k+2]*d+waves[k+3]*e)+.008*mass*sin(phase));
-      const ay=h*(.5+baseY[i/10]-center);
+      let ax=w*.5+width*(u-.5)+drift*((waves[k]*a+waves[k+1]*b)+.55*(waves[k+2]*d+waves[k+3]*e)+.008*mass*sin(phase));
+      let ay=h*(.5+baseY[i/10]-center);
+      const n=i/10,p0=n*3;
+      let lightValue=intensity*(.42+.72*mass)*g[i+2];
+      if(inFlight){
+        const k0=n*4;
+        const u0=Math.max(0,Math.min(1,(t-path[k0])*path[k0+1]));
+        const progress=u0*u0*u0*(10+u0*(6*u0-15));
+        const x0=w*.5+h*origin[p0],y0=h*(.5+origin[p0+1]);
+        const dx=ax-x0,dy=ay-y0;
+        const arch=4*progress*(1-progress)*path[k0+2];
+        ax=x0+dx*progress-dy*arch;
+        ay=y0+dy*progress+dx*arch;
+        const initial=origin[p0+2];
+        const energy=Math.abs(initial)*(1-progress)+Math.abs(lightValue)*progress;
+        lightValue=(progress<path[k0+3]?Math.sign(initial):Math.sign(lightValue))*energy;
+      }
       let ox=g[i+6],oy=g[i+7],vx=g[i+8],vy=g[i+9];
       // Sweep the whole pointer segment, including fast strokes between frames.
       if(moving){
@@ -410,18 +474,19 @@
         g[i+8]=vx;g[i+9]=vy;
         g[i+6]=ox+=vx*dt;g[i+7]=oy+=vy*dt;
       }
+      pose[p0]=(ax+ox-w*.5)/h;pose[p0+1]=(ay+oy)/h-.5;pose[p0+2]=lightValue;
       const x=(ax+ox-left)*sx,y=(ay+oy-viewTop)*sy;
       if(renderPoints){
         if(x>=0&&x<W&&y>=0&&y<H){
           points[used++]=x;points[used++]=y;
-          points[used++]=intensity*(.42+.72*mass)*g[i+2];
+          points[used++]=lightValue;
         }
         continue;
       }
       if(x<0||y<0||x>=W-1||y>=H-1)continue;
       const px=x|0,py=y|0,p=(px+py*W)*4,fx=Math.min(1,Math.max(0,(x-px-.5)*1.6+.5)),
         fy=Math.min(1,Math.max(0,(y-py-.5)*1.6+.5));
-      const light=power*(.42+.72*mass)*Math.abs(g[i+2]),warm=g[i+2]>0;
+      const light=brightness*Math.abs(lightValue),warm=lightValue>0;
       // Only touch the neighbours that actually receive light.
       if(fy<1){
         const top=light*(1-fy);
@@ -523,7 +588,12 @@
   let seeded=false;
   function select(n){
     hand.live=false;t=siltTime=0;
-    index=(n+names.length)%names.length;seedSilt();seeded=true;
+    inFlight=seeded&&!paused&&n!==index&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    direction=n>index?1:-1;
+    index=(n+names.length)%names.length;
+    seedSilt();
+    if(inFlight)launch();
+    seeded=true;
     draw();
   }
   $('#prev').onclick=()=>select(index-1);
