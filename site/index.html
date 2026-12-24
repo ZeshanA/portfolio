@@ -7,9 +7,18 @@
   <meta name="description" content="Zeshan Amjad | Engineer">
   <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
   <style>
+    html, body {
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: pinch-zoom;
+    }
     body {
+      position: fixed;
+      inset: 0;
       margin: 0;
-      min-height: 100vh;
+      height: 100%;
+      height: 100dvh;
+      box-sizing: border-box;
       display: flex;
       font-family: "SF Text", system-ui, sans-serif;
     }
@@ -65,7 +74,7 @@
     }
   </style>
   <style>
-    body { background:#090923; color:white; isolation:isolate; min-height:100svh; }
+    body { background:#090923; color:white; isolation:isolate; }
     body > canvas { position:fixed; inset:0; width:100%; height:100%; z-index:-2; }
     main { position:relative; width:fit-content; max-width:100%; padding:36px 20px; margin:auto; }
     main::before {
@@ -73,7 +82,9 @@
       background:radial-gradient(ellipse var(--rx,440px) var(--ry,295px),rgba(5,6,28,.76),rgba(5,6,28,.68) 52%,rgba(5,6,28,.25) 80%,transparent);
       pointer-events:none;
     }
-    body { overflow-x:clip; }
+    @media (pointer: coarse) {
+      main { -webkit-user-select:none; user-select:none; }
+    }
 
     header p, .linkedin a { color:white; }
     .linkedin a { position:relative; }
@@ -301,6 +312,12 @@
     if(!hand.live){hand.x=hand.tx;hand.y=hand.ty}
     hand.live=true;
   }
+  // Keep single-finger strokes in the particle field on iOS. Leave pinch zoom available.
+  document.addEventListener('touchmove',e=>{
+    if(e.touches.length===1 && e.cancelable && (window.visualViewport?.scale ?? 1)<=1){
+      e.preventDefault();
+    }
+  },{passive:false});
   addEventListener('pointermove',track);
   addEventListener('pointerdown',track);
   addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')hand.live=false});
