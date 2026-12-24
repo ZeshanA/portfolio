@@ -195,6 +195,9 @@
       put(i,X,Y,warm);
     }
   }
+  // Separate the fixed phase of each wave from its time-dependent phase.
+  // Float64 keeps the angle-addition identities at JS number precision.
+  const waves=new Float64Array(count*8);
   function seedSilt(){
     grains.fill(0);
     sampleShape(names[index],(n,x,y,warm,gain=1)=>{
@@ -204,6 +207,13 @@
       grains[i+4]=rand()*tau;
       grains[i+5]=.28+rand()*.38;
     },count);
+    for(let i=0,k=0;i<grains.length;i+=10,k+=8){
+      const u=grains[i],v=grains[i+1];
+      waves[k]=sin(v*6); waves[k+1]=cos(v*6);
+      waves[k+2]=cos(u*7+v*3); waves[k+3]=sin(u*7+v*3);
+      waves[k+4]=cos(u*5); waves[k+5]=sin(u*5);
+      waves[k+6]=sin(v*8-u*4); waves[k+7]=cos(v*8-u*4);
+    }
   }
   const hand={x:0,y:0,tx:0,ty:0,live:false};
   function track(e){
@@ -250,10 +260,13 @@
     const exposure=['Departure','Divide'].includes(names[index]) ? .77 : 1;
     const intensity=exposure*Math.min(1.45,Math.max(.56,Math.sqrt(width*height/680000)));
     const g=grains,data=buffer.data;
-    for(let i=0;i<g.length;i+=10){
+    const a=cos(t*.45),b=sin(t*.45),d=cos(t*.23),e=sin(t*.23);
+    const f1=cos(t*.4),f2=sin(t*.4),h1=cos(t*.31),h2=sin(t*.31);
+    const power=intensity*brightness;
+    for(let i=0,k=0;i<g.length;i+=10,k+=8){
       const u=g[i],v=g[i+1],mass=g[i+3],phase=g[i+4]+t*g[i+5];
-      const ax=w*.5+width*(u-.5)+drift*(sin(v*6+t*.45)+.55*cos(u*7+v*3-t*.23)+.008*mass*sin(phase));
-      const ay=h*.5+height*(v-.5)+drift*(cos(u*5-t*.4)+.55*sin(v*8-u*4+t*.31)+.008*mass*cos(phase));
+      const ax=w*.5+width*(u-.5)+drift*((waves[k]*a+waves[k+1]*b)+.55*(waves[k+2]*d+waves[k+3]*e)+.008*mass*sin(phase));
+      const ay=h*.5+height*(v-.5)+drift*((waves[k+4]*f1+waves[k+5]*f2)+.55*(waves[k+6]*h1+waves[k+7]*h2)+.008*mass*cos(phase));
       let ox=g[i+6],oy=g[i+7],vx=g[i+8],vy=g[i+9];
       // Sweep the whole pointer segment, including fast strokes between frames.
       if(moving){
@@ -274,19 +287,28 @@
         }
       }
       // Fast grains shed excess speed first, then coast with light drag.
-      const drag=1/(1+dt*(.43+.13*mass+Math.sqrt(vx*vx+vy*vy)*.011));
-      vx*=drag;vy*=drag;
-      g[i+8]=vx;g[i+9]=vy;
-      g[i+6]=ox+=vx*dt;g[i+7]=oy+=vy*dt;
+      if(vx!==0||vy!==0){
+        const drag=1/(1+dt*(.43+.13*mass+Math.sqrt(vx*vx+vy*vy)*.011));
+        vx*=drag;vy*=drag;
+        g[i+8]=vx;g[i+9]=vy;
+        g[i+6]=ox+=vx*dt;g[i+7]=oy+=vy*dt;
+      }
       const x=(ax+ox)*sx,y=(ay+oy)*sy;
       if(x<0||y<0||x>=W-1||y>=H-1)continue;
       const px=x|0,py=y|0,p=(px+py*W)*4,fx=Math.min(1,Math.max(0,(x-px-.5)*1.6+.5)),
         fy=Math.min(1,Math.max(0,(y-py-.5)*1.6+.5));
-      const light=intensity*brightness*(.42+.72*mass)*Math.abs(g[i+2]),warm=g[i+2]>0;
-      deposit(data,p,light*(1-fx)*(1-fy),warm);
-      deposit(data,p+4,light*fx*(1-fy),warm);
-      deposit(data,p+4*W,light*(1-fx)*fy,warm);
-      deposit(data,p+4*W+4,light*fx*fy,warm);
+      const light=power*(.42+.72*mass)*Math.abs(g[i+2]),warm=g[i+2]>0;
+      // Only touch the neighbours that actually receive light.
+      if(fy<1){
+        const top=light*(1-fy);
+        if(fx<1)deposit(data,p,top*(1-fx),warm);
+        if(fx>0)deposit(data,p+4,top*fx,warm);
+      }
+      if(fy>0){
+        const bottom=light*fy;
+        if(fx<1)deposit(data,p+4*W,bottom*(1-fx),warm);
+        if(fx>0)deposit(data,p+4*W+4,bottom*fx,warm);
+      }
     }
     c.putImageData(buffer,0,0);
     // Accumulate nearby light at two scales, preserving the fine core of the ridges.
