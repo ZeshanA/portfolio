@@ -315,6 +315,27 @@
   }
   const shine=document.createElement('canvas'), halo=shine.getContext('2d');
   let siltTime=0;
+  // Centre the moving silhouette before applying any user displacement.
+  // Ignore isolated dust at either end, especially Departure's diffuse plume.
+  const baseY=new Float64Array(count),rows=new Uint32Array(4096);
+  function verticalCenter(){
+    const f1=cos(t*.4),f2=sin(t*.4),h1=cos(t*.31),h2=sin(t*.31);
+    rows.fill(0);
+    for(let n=0,i=0,k=0;n<count;n++,i+=10,k+=8){
+      const wave=waves[k+4]*f1+waves[k+5]*f2+.55*(waves[k+6]*h1+waves[k+7]*h2);
+      const phase=grains[i+4]+t*grains[i+5];
+      const y=.89*(grains[i+1]-.5)+.026*(wave+.008*grains[i+3]*cos(phase));
+      baseY[n]=y;
+      rows[Math.min(4095,Math.max(0,Math.floor((1+y)*2048)))]++;
+    }
+    const trim=count*(names[index]==='Departure' ? .005 : .001);
+    function edge(row,step){
+      let skip=trim;
+      while(rows[row]<=skip){skip-=rows[row];row+=step}
+      return (row+.5+step*(skip/rows[row]-.5))/2048-1;
+    }
+    return (edge(0,1)+edge(rows.length-1,-1))*.5;
+  }
   function dust(){
     const W=canvas.width,H=canvas.height;
 
@@ -334,17 +355,17 @@
     const thrust=1.65+2.55*length/(length+dt*480);
     const sx=W/viewWidth,sy=H/viewHeight,brightness=Math.min(4.6,sx*sy*1.4);
     const drift=Math.min(w,h)*.026;
-    const width=Math.min(w,h*1.34),height=Math.min(h*.89,w*1.32);
+    const width=Math.min(w,h*1.34),height=h*.89;
     const exposure=['Departure','Divide'].includes(names[index]) ? .77 : 1;
     const intensity=exposure*Math.min(1.45,Math.max(.56,Math.sqrt(width*height/680000)));
     const g=grains,data=buffer?.data;
     const a=cos(t*.45),b=sin(t*.45),d=cos(t*.23),e=sin(t*.23);
-    const f1=cos(t*.4),f2=sin(t*.4),h1=cos(t*.31),h2=sin(t*.31);
+    const center=verticalCenter();
     const power=intensity*brightness;
     for(let i=0,k=0;i<g.length;i+=10,k+=8){
       const u=g[i],v=g[i+1],mass=g[i+3],phase=g[i+4]+t*g[i+5];
       const ax=w*.5+width*(u-.5)+drift*((waves[k]*a+waves[k+1]*b)+.55*(waves[k+2]*d+waves[k+3]*e)+.008*mass*sin(phase));
-      const ay=h*.5+height*(v-.5)+drift*((waves[k+4]*f1+waves[k+5]*f2)+.55*(waves[k+6]*h1+waves[k+7]*h2)+.008*mass*cos(phase));
+      const ay=h*(.5+baseY[i/10]-center);
       let ox=g[i+6],oy=g[i+7],vx=g[i+8],vy=g[i+9];
       // Sweep the whole pointer segment, including fast strokes between frames.
       if(moving){
