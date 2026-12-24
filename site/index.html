@@ -354,8 +354,9 @@
     const radius=Math.min(78,Math.max(38,s*.064));
     const thrust=1.65+2.55*length/(length+dt*480);
     const sx=W/viewWidth,sy=H/viewHeight,brightness=Math.min(4.6,sx*sy*1.4);
-    const drift=Math.min(w,h)*.026;
-    const width=Math.min(w,h*1.34),height=h*.89;
+    // Scale both axes from height. Narrow windows crop the centred composition.
+    const drift=h*.026;
+    const width=h*1.34,height=h*.89;
     const exposure=['Departure','Divide'].includes(names[index]) ? .77 : 1;
     const intensity=exposure*Math.min(1.45,Math.max(.56,Math.sqrt(width*height/680000)));
     const g=grains,data=buffer?.data;
