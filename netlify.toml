@@ -1,3 +1,7 @@
+[build]
+  publish = "site"
+  command = "test -s site/index.html"
+
 [[redirects]]
   from = "/cv"
   to = "https://dl.dropboxusercontent.com/s/ldn503179wnc47b/Zeshan%20Amjad%20-%20CV%20-%20Latest.pdf?dl=0"

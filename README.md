@@ -1,13 +1,5 @@
-<p align="center" href="http://zeshan.me/">
-  <a href="http://zeshan.me" title="zeshan.me">
-    <img src="http://zesh.me/LGIxXl+" width="100" />
-  </a>
-</p>
-<h1 align="center">
-  <a href="http://zeshan.me" title="zeshan.me">
-  ⚡️ zeshan.me
-  </a>
-</h1>
-<p align="center">
-  A personal portfolio site built using the lightning-fast static-site generator <a href="http://gatsbyjs.org">GatsbyJS</a>.
-</p>
+# zeshan.me
+
+Edit or open `site/index.html` directly. All styles, fonts, and icons are embedded. No installation or build is required.
+
+Netlify publishes `site/` and redirects `/cv` to the current PDF using `netlify.toml`. Deploy from the repository root. Clear any old Gatsby build command in the Netlify dashboard. The CV redirect requires Netlify or a local server configured with the same redirect.
